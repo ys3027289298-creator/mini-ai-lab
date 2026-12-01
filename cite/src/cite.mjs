@@ -32,3 +32,7 @@ export function linkify(answer, citations) {
     return `[${n}](${c.source ?? '#'})`;
   });
 }
+
+// 生成后重编号：错位审计、出现/来源两种顺序、三种重复来源策略与指标排序。
+// 具体实现见 ./renumber.mjs，统一从 cite 模块导出。
+export * from './renumber.mjs';

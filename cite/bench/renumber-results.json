@@ -1,0 +1,571 @@
+{
+  "generatedBy": "cite/bench/renumber-bench.mjs",
+  "contract": {
+    "formula": "delta = 1 - M/N",
+    "timingRule": "numbers are assigned once, after generation, from markers actually present in the answer",
+    "threeConclusions": {
+      "timing": "post_generation",
+      "orderMapping": "occurrence | source, chosen by product reading mode and never mixed with relevance re-sort",
+      "defaultOrder": "occurrence",
+      "duplicateHandling": "merge | perEntry | mergeAnnotated; ranked by listDuplicationRate asc then readabilityScore desc",
+      "defaultDuplicatePolicy": "mergeAnnotated",
+      "renumberRatioThreshold": 0
+    },
+    "readabilityRubric": {
+      "monotonicityWeight": 0.45,
+      "sourceAlignmentWeight": 0.35,
+      "adjacencySmoothnessWeight": 0.2
+    }
+  },
+  "mismatchSweep": [
+    {
+      "N": 5,
+      "M": 5,
+      "mismatchRatio": 0
+    },
+    {
+      "N": 5,
+      "M": 4,
+      "mismatchRatio": 0.2
+    },
+    {
+      "N": 5,
+      "M": 3,
+      "mismatchRatio": 0.4
+    },
+    {
+      "N": 5,
+      "M": 2,
+      "mismatchRatio": 0.6
+    },
+    {
+      "N": 5,
+      "M": 1,
+      "mismatchRatio": 0.8
+    },
+    {
+      "N": 5,
+      "M": 0,
+      "mismatchRatio": 1
+    },
+    {
+      "N": 10,
+      "M": 10,
+      "mismatchRatio": 0
+    },
+    {
+      "N": 10,
+      "M": 8,
+      "mismatchRatio": 0.2
+    },
+    {
+      "N": 10,
+      "M": 5,
+      "mismatchRatio": 0.5
+    },
+    {
+      "N": 10,
+      "M": 2,
+      "mismatchRatio": 0.8
+    },
+    {
+      "N": 10,
+      "M": 0,
+      "mismatchRatio": 1
+    },
+    {
+      "N": 20,
+      "M": 20,
+      "mismatchRatio": 0
+    },
+    {
+      "N": 20,
+      "M": 16,
+      "mismatchRatio": 0.2
+    },
+    {
+      "N": 20,
+      "M": 10,
+      "mismatchRatio": 0.5
+    },
+    {
+      "N": 20,
+      "M": 4,
+      "mismatchRatio": 0.8
+    },
+    {
+      "N": 20,
+      "M": 2,
+      "mismatchRatio": 0.9
+    },
+    {
+      "N": 50,
+      "M": 50,
+      "mismatchRatio": 0
+    },
+    {
+      "N": 50,
+      "M": 40,
+      "mismatchRatio": 0.2
+    },
+    {
+      "N": 50,
+      "M": 25,
+      "mismatchRatio": 0.5
+    },
+    {
+      "N": 50,
+      "M": 10,
+      "mismatchRatio": 0.8
+    },
+    {
+      "N": 50,
+      "M": 1,
+      "mismatchRatio": 0.98
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "canonical-drift",
+      "description": "题面开场：检索 N=5，生成只引 old 1/3/5，丢弃的 2/4 仍占位",
+      "audit": {
+        "N": 5,
+        "M": 3,
+        "mismatchRatio": 0.4,
+        "staleOldNumbers": [
+          2,
+          4
+        ],
+        "invalidMarkers": [],
+        "drift": true
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": {
+        "answerUsesOldMarker": 3,
+        "intendedId": "c3",
+        "naiveListIndex3Id": "c5",
+        "naiveLinkOfOld3": "https://e.example/5",
+        "drift": true,
+        "fixedMappingOld3ToNew": 2,
+        "fixedListAtNewIndex2Id": "c3",
+        "fixedLinkOfNew2": "https://c.example/3"
+      },
+      "orderTradeoff": null
+    },
+    {
+      "name": "duplicate-heavy",
+      "description": "同一来源 A 对应 4 个片段、B 对应 2 个；old6 丢弃（N=8,M=7）",
+      "audit": {
+        "N": 8,
+        "M": 7,
+        "mismatchRatio": 0.125,
+        "staleOldNumbers": [
+          6
+        ],
+        "invalidMarkers": [],
+        "drift": true
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 0.8857
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 7,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0.5714,
+          "readabilityScore": 0.7429
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 0.8857
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": null,
+      "orderTradeoff": null
+    },
+    {
+      "name": "duplicate-light",
+      "description": "同一来源 guide 被两个片段引用，标记出现顺序为 1,3,2,4",
+      "audit": {
+        "N": 4,
+        "M": 4,
+        "mismatchRatio": 0,
+        "staleOldNumbers": [],
+        "invalidMarkers": [],
+        "drift": false
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 4,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0.25,
+          "readabilityScore": 0.9125
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": null,
+      "orderTradeoff": null
+    },
+    {
+      "name": "source-order-divergence",
+      "description": "正文出现顺序（z,a,m）与来源码元序（a,m,z）不一致",
+      "audit": {
+        "N": 3,
+        "M": 3,
+        "mismatchRatio": 0,
+        "staleOldNumbers": [],
+        "invalidMarkers": [],
+        "drift": false
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 3,
+          "uniqueSources": 3,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": null,
+      "orderTradeoff": {
+        "occurrenceBodySequence": [
+          1,
+          2,
+          3
+        ],
+        "occurrenceListIds": [
+          "z1",
+          "a1",
+          "m1"
+        ],
+        "sourceBodySequence": [
+          3,
+          1,
+          2
+        ],
+        "sourceListIds": [
+          "a1",
+          "m1",
+          "z1"
+        ]
+      }
+    },
+    {
+      "name": "invalid-marker",
+      "description": "成稿引用了检索表中不存在的编号 [9]",
+      "audit": {
+        "N": 1,
+        "M": 1,
+        "mismatchRatio": 0,
+        "staleOldNumbers": [],
+        "invalidMarkers": [
+          9
+        ],
+        "drift": true
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 1,
+          "uniqueSources": 1,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 1,
+          "uniqueSources": 1,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 1,
+          "uniqueSources": 1,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": null,
+      "orderTradeoff": null
+    },
+    {
+      "name": "m-far-less-n",
+      "description": "N=20 个检索编号，成稿只引 [7] 与 [13]，M=2",
+      "audit": {
+        "N": 20,
+        "M": 2,
+        "mismatchRatio": 0.9,
+        "staleOldNumbers": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "invalidMarkers": [],
+        "drift": true
+      },
+      "policies": [
+        {
+          "policy": "merge",
+          "label": "同源合并为一个编号",
+          "listRows": 2,
+          "uniqueSources": 2,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "perEntry",
+          "label": "每个引用片段一个编号",
+          "listRows": 2,
+          "uniqueSources": 2,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        },
+        {
+          "policy": "mergeAnnotated",
+          "label": "合并编号并标注引用次数",
+          "listRows": 2,
+          "uniqueSources": 2,
+          "listDuplicationRate": 0,
+          "readabilityScore": 1
+        }
+      ],
+      "ranking": [
+        {
+          "rank": 1,
+          "policy": "mergeAnnotated"
+        },
+        {
+          "rank": 2,
+          "policy": "merge"
+        },
+        {
+          "rank": 3,
+          "policy": "perEntry"
+        }
+      ],
+      "selectedPolicy": "mergeAnnotated",
+      "naiveDrift": null,
+      "orderTradeoff": null
+    }
+  ],
+  "aggregatePolicyMetrics": [
+    {
+      "policy": "merge",
+      "scenarios": [
+        "duplicate-heavy",
+        "duplicate-light"
+      ],
+      "avgListDuplicationRate": 0,
+      "avgReadabilityScore": 0.9429
+    },
+    {
+      "policy": "perEntry",
+      "scenarios": [
+        "duplicate-heavy",
+        "duplicate-light"
+      ],
+      "avgListDuplicationRate": 0.4107,
+      "avgReadabilityScore": 0.8277
+    },
+    {
+      "policy": "mergeAnnotated",
+      "scenarios": [
+        "duplicate-heavy",
+        "duplicate-light"
+      ],
+      "avgListDuplicationRate": 0,
+      "avgReadabilityScore": 0.9429
+    }
+  ],
+  "aggregateRanking": [
+    {
+      "rank": 1,
+      "policy": "mergeAnnotated",
+      "avgListDuplicationRate": 0,
+      "avgReadabilityScore": 0.9429
+    },
+    {
+      "rank": 2,
+      "policy": "merge",
+      "avgListDuplicationRate": 0,
+      "avgReadabilityScore": 0.9429
+    },
+    {
+      "rank": 3,
+      "policy": "perEntry",
+      "avgListDuplicationRate": 0.4107,
+      "avgReadabilityScore": 0.8277
+    }
+  ],
+  "selectedPolicy": "mergeAnnotated",
+  "invariants": {
+    "deterministicReruns": true,
+    "shuffledTableStable": true,
+    "allConsistent": true,
+    "failures": []
+  }
+}
