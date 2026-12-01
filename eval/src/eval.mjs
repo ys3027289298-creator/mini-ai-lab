@@ -46,3 +46,37 @@ export function significant(a, b, { threshold = 0.05 } = {}) {
   if (se === 0) return diff > 0;
   return diff / se > 1.96;
 }
+
+// 排序质量 NDCG@k：relevance 支持 Map、{id: 等级} 对象或 [id, grade] 数组，等级为 0..n
+function toRelMap(relevance) {
+  if (relevance instanceof Map) return new Map([...relevance].map(([k, v]) => [String(k), Number(v) || 0]));
+  if (Array.isArray(relevance)) return new Map(relevance.map(([id, g]) => [String(id), Number(g) || 0]));
+  return new Map(Object.entries(relevance ?? {}).map(([k, v]) => [String(k), Number(v) || 0]));
+}
+
+export function dcgAtK(rankedIds, relevance, k = rankedIds.length) {
+  const rel = toRelMap(relevance);
+  return rankedIds.slice(0, k).reduce((sum, id, i) => {
+    const g = rel.get(String(id)) ?? 0;
+    return sum + (Math.pow(2, g) - 1) / Math.log2(i + 2);
+  }, 0);
+}
+
+export function ndcgAtK(rankedIds, relevance, k = rankedIds.length) {
+  const rel = toRelMap(relevance);
+  const ideal = [...rel.values()].filter((g) => g > 0).sort((a, b) => b - a).slice(0, k);
+  const idcg = ideal.reduce((sum, g, i) => sum + (Math.pow(2, g) - 1) / Math.log2(i + 2), 0);
+  if (idcg === 0) return 0;
+  return dcgAtK(rankedIds, rel, k) / idcg;
+}
+
+// 确定性切换的相对效果变化：(基线 - 新方案) / 基线；负值表示新方案更好
+export function relativeQualityDrop(baseline, candidate) {
+  if (!Number.isFinite(baseline) || baseline === 0) return candidate === 0 ? 0 : 1;
+  return (baseline - candidate) / baseline;
+}
+
+// 损失预算门禁：相对下降不超过 budget（题目容忍度 = 两成 = 0.20）
+export function passesLossBudget(baseline, candidate, budget = 0.2) {
+  return relativeQualityDrop(baseline, candidate) <= budget + 1e-12;
+}

@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { precision, recall, f1, byGroup, regressions, significant } from '../src/eval.mjs';
+import { precision, recall, f1, byGroup, regressions, significant, ndcgAtK, relativeQualityDrop, passesLossBudget } from '../src/eval.mjs';
 
 test('精确率', () => {
   assert.equal(precision(1, 1), 0.5);
@@ -50,4 +50,33 @@ test('大样本差异显著', () => {
 });
 test('小样本差异不显著', () => {
   assert.equal(significant({ score: 0.6, n: 2 }, { score: 0.5, n: 2 }), false);
+});
+
+test('NDCG 完美排序为 1', () => {
+  assert.equal(ndcgAtK(['a', 'b', 'c'], { a: 3, b: 2, c: 1 }, 3), 1);
+});
+test('NDCG 不相关排序为 0', () => {
+  assert.equal(ndcgAtK(['x', 'y'], { a: 3 }, 2), 0);
+});
+test('NDCG 逆序介于 0 和 1 之间且支持 Map/数组相关性', () => {
+  const rel = new Map([['a', 3], ['b', 2], ['c', 1]]);
+  const v = ndcgAtK(['c', 'b', 'a'], rel, 3);
+  assert.ok(v > 0 && v < 1);
+  const v2 = ndcgAtK(['c', 'b', 'a'], [['a', 3], ['b', 2], ['c', 1]], 3);
+  assert.ok(Math.abs(v - v2) < 1e-12);
+});
+test('NDCG@k 只看前 k，截断不同结果不同', () => {
+  const rel = { a: 3, b: 2, c: 1 };
+  assert.equal(ndcgAtK(['a', 'b', 'c'], rel, 1), 1); // 首位即最高相关
+  const ranking = ['b', 'a', 'c'];
+  assert.notEqual(ndcgAtK(ranking, rel, 2), ndcgAtK(ranking, rel, 3));
+  assert.ok(ndcgAtK(ranking, rel, 3) < 1); // 非理想序
+});
+
+test('相对损失与两成预算门禁', () => {
+  assert.ok(Math.abs(relativeQualityDrop(0.9, 0.72) - 0.2) < 1e-12);
+  assert.equal(passesLossBudget(0.9, 0.72, 0.2), true);
+  assert.equal(passesLossBudget(0.9, 0.7, 0.2), false);
+  assert.equal(passesLossBudget(0.8, 0.95, 0.2), true); // 新方案更好
+  assert.equal(passesLossBudget(0, 0, 0.2), true);
 });

@@ -1,5 +1,21 @@
 
 // 多路召回：并行各路、分数融合、去重、兜底
+//
+// 融合排序的同分 tie-break 用稳定 id（分数降序 → id 升序），
+// 不依赖 Map 插入顺序——各路并发完成、传入列表顺序不固定时，融合结果仍确定。
+
+function compareId(a, b) {
+  if (a === undefined || a === null) return 1;
+  if (b === undefined || b === null) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  const sa = String(a), sb = String(b);
+  return sa < sb ? -1 : sa > sb ? 1 : 0;
+}
+
+function byScoreThenId(a, b) {
+  return (b.score ?? 0) - (a.score ?? 0) || compareId(a.id, b.id);
+}
+
 export function rrf(lists, k = 60) {
   const score = new Map();
   for (const list of lists) {
@@ -7,7 +23,7 @@ export function rrf(lists, k = 60) {
       score.set(id, (score.get(id) ?? 0) + 1 / (k + rank + 1));
     });
   }
-  return [...score.entries()].map(([id, s]) => ({ id, score: s })).sort((a, b) => b.score - a.score);
+  return [...score.entries()].map(([id, s]) => ({ id, score: s })).sort(byScoreThenId);
 }
 
 // 归一化后按权重加和，两种融合给不同侧重
@@ -25,7 +41,7 @@ export function weighted(lists, weights) {
       out.set(x.id, e);
     }
   });
-  return [...out.values()].sort((a, b) => b.score - a.score);
+  return [...out.values()].sort(byScoreThenId);
 }
 
 export function dedupe(items, keyOf = (x) => x.id) {

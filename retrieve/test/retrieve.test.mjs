@@ -43,3 +43,23 @@ test('无结果用兜底', () => {
 test('null 也走兜底', () => {
   assert.deepEqual(withFallback(null, 'fb'), 'fb');
 });
+
+test('rrf 同分按稳定 id 定序，与列表传入顺序无关', () => {
+  // 两路各自只含一个 id，RRF 分相同（都是 1/(60+1)）
+  const a = rrf([['z'], ['a']]);
+  const b = rrf([['a'], ['z']]);
+  assert.deepEqual(a.map((x) => x.id), ['a', 'z']);
+  assert.deepEqual(b.map((x) => x.id), ['a', 'z']);
+});
+test('rrf 数字 id 按数值序', () => {
+  const r = rrf([[100], [2], [1]]);
+  assert.deepEqual(r.map((x) => x.id), [1, 2, 100]);
+});
+test('weighted 同分按 id 定序', () => {
+  const lists = [[{ id: 'z', score: 1 }], [{ id: 'a', score: 1 }]];
+  // 两路权重相同且各自归一化后都是 1，融合分相同
+  const r1 = weighted(lists, [1, 1]);
+  const r2 = weighted([...lists].reverse(), [1, 1]);
+  assert.deepEqual(r1.map((x) => x.id), ['a', 'z']);
+  assert.deepEqual(r2.map((x) => x.id), ['a', 'z']);
+});
