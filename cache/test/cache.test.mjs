@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cosine, createSemanticCache, savedCost } from '../src/cache.mjs';
+import { cosine, createSemanticCache, savedCost, buildCacheKey, keyIncludesVersion, staleKeys, createPromptCache } from '../src/cache.mjs';
 
 test('同向余弦 1', () => {
   assert.ok(Math.abs(cosine([1, 0], [2, 0]) - 1) < 1e-9);
@@ -61,4 +61,62 @@ test('节省成本计算', () => {
 });
 test('非法参数返回 -1', () => {
   assert.equal(savedCost(-1, 1), -1);
+});
+
+// ---- 缓存键是否包含版本号，决定失效范围 ----
+test('缓存键包含版本号', () => {
+  const key = buildCacheKey('greet', 3, 'q1');
+  assert.equal(key, 'prompt:greet:v3:q1');
+  assert.equal(keyIncludesVersion(key), true);
+});
+test('无版本号的键能被识别', () => {
+  assert.equal(keyIncludesVersion('prompt:greet:q1'), false);
+});
+test('版本变化时只有不含版本号的键需要主动失效', () => {
+  const keys = ['prompt:p:v1:q', 'prompt:p:v2:q', 'prompt:p:legacy'];
+  assert.deepEqual(staleKeys(keys, { fromVersion: 1, toVersion: 2 }), ['prompt:p:legacy']);
+});
+test('版本未变不失效任何键', () => {
+  assert.deepEqual(staleKeys(['prompt:p:legacy'], { fromVersion: 2, toVersion: 2 }), []);
+});
+
+test('同版本写入后可命中', () => {
+  const pc = createPromptCache();
+  pc.setVersion('p', 1);
+  pc.put('p', [1, 0], 'ans');
+  const r = pc.get('p', [1, 0]);
+  assert.equal(r.hit, true);
+  assert.equal(r.value, 'ans');
+});
+test('回滚后新版本算出的缓存不再被读到', () => {
+  const pc = createPromptCache();
+  pc.setVersion('p', 2);
+  pc.put('p', [1, 0], 'new-answer');
+  const rb = pc.rollback('p', 1);
+  assert.equal(rb.invalidated, 1);
+  const r = pc.get('p', [1, 0]);
+  assert.equal(r.hit, false);
+});
+test('切回新版本后原条目重新命中', () => {
+  const pc = createPromptCache();
+  pc.setVersion('p', 2);
+  pc.put('p', [1, 0], 'new-answer');
+  pc.rollback('p', 1);
+  pc.setVersion('p', 2);
+  assert.equal(pc.get('p', [1, 0]).value, 'new-answer');
+});
+test('未设置版本不允许写入', () => {
+  const pc = createPromptCache();
+  assert.equal(pc.put('p', [1], 'x'), -1);
+  assert.equal(pc.get('p', [1]).reason, 'no_version');
+});
+test('相同向量不同版本的条目互不串读', () => {
+  const pc = createPromptCache();
+  pc.setVersion('p', 1);
+  pc.put('p', [1, 0], 'old');
+  pc.setVersion('p', 2);
+  pc.put('p', [1, 0], 'new');
+  assert.equal(pc.get('p', [1, 0]).value, 'new');
+  pc.setVersion('p', 1);
+  assert.equal(pc.get('p', [1, 0]).value, 'old');
 });
