@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { split, normalize, dedupe, leaked, stratify } from '../src/dataset.mjs';
+import { split, normalize, dedupe, leaked, stratify, minStratumSize, stratificationPlan, leakageReport, hardSetSize } from '../src/dataset.mjs';
 
 const items = Array.from({ length: 10 }, (_, i) => ({ q: 'q' + i }));
 
@@ -56,4 +56,57 @@ test('按难度分层计数', () => {
 test('分层按等级排序', () => {
   const r = stratify([{ level: 3 }, { level: 1 }]);
   assert.equal(r[0].level, 1);
+});
+
+test('每层最小样本量与差距平方成反比', () => {
+  const a = minStratumSize(0.12);
+  const b = minStratumSize(0.06);
+  assert.ok(Math.abs(b / a - 4) < 0.1);
+});
+test('检测 0.12 的差距每层约需 134', () => {
+  assert.ok(Math.abs(minStratumSize(0.12) - 134) <= 1);
+});
+
+test('八百条分五层每层一百六', () => {
+  const r = stratificationPlan(800, 0.12);
+  assert.equal(r.maxStrata, 5);
+  assert.equal(r.perStratum, 160);
+});
+test('五层只能检测十几个点的差距', () => {
+  const r = stratificationPlan(800, 0.12);
+  assert.ok(r.detectable > 0.09 && r.detectable < 0.13);
+});
+test('差距要求越小层数越少', () => {
+  assert.ok(stratificationPlan(800, 0.05).maxStrata < stratificationPlan(800, 0.12).maxStrata);
+});
+
+test('泄漏命中被剔除并记比例', () => {
+  const r = leakageReport([{ q: 'A' }, { q: 'b' }, { q: 'c' }, { q: 'd' }], [{ q: 'a ' }]);
+  assert.equal(r.kept.length, 3);
+  assert.equal(r.dropped.length, 1);
+  assert.equal(r.ratio, 0.25);
+});
+test('剔除比例低可信', () => {
+  const ev = Array.from({ length: 100 }, (_, i) => ({ q: 'q' + i }));
+  const r = leakageReport(ev, [{ q: 'q0' }]);
+  assert.equal(r.trustworthy, true);
+});
+test('剔除比例高不可信', () => {
+  const r = leakageReport([{ q: 'a' }, { q: 'b' }], [{ q: 'A' }, { q: 'B' }]);
+  assert.equal(r.trustworthy, false);
+});
+
+test('难样本默认占一成', () => {
+  assert.equal(hardSetSize(800), 80);
+});
+test('难样本至少保留一条', () => {
+  assert.equal(hardSetSize(3), 1);
+});
+
+test('同一份评测集重放两次结果一致', () => {
+  const ev = Array.from({ length: 800 }, (_, i) => ({ q: 'q' + i, level: i % 5 }));
+  const tr = ev.slice(0, 40);
+  const a = { plan: stratificationPlan(800, 0.12), leak: leakageReport(ev, tr) };
+  const b = { plan: stratificationPlan(800, 0.12), leak: leakageReport(ev, tr) };
+  assert.deepEqual(a, b);
 });
