@@ -46,3 +46,22 @@ export function significant(a, b, { threshold = 0.05 } = {}) {
   if (se === 0) return diff > 0;
   return diff / se > 1.96;
 }
+
+// 三个结论（版本过滤时机、生效时间判定、引用粒度）的误差都要在 20% 以内。
+// 误差按相对误差算；目标为 0 时相对误差没有意义，只看绝对误差是否为零。
+export function withinTolerance(measured, expected, { tolerance = 0.2 } = {}) {
+  const err = expected === 0 ? Math.abs(measured) : Math.abs(measured - expected) / Math.abs(expected);
+  return { ok: err <= tolerance + 1e-12, error: err, tolerance, measured, expected };
+}
+
+// 同一批问句重放两次，引用必须一致；按问句配对，任何一条不同都算不稳定
+export function replayConsistency(runA, runB, { keyOf = (x) => x.id, sigOf = (x) => x.citation } = {}) {
+  const bMap = new Map(runB.map((x) => [keyOf(x), sigOf(x)]));
+  const mismatch = [];
+  for (const a of runA) {
+    const k = keyOf(a);
+    if (!bMap.has(k)) { mismatch.push({ id: k, a: sigOf(a), b: null }); continue; }
+    if (sigOf(a) !== bMap.get(k)) mismatch.push({ id: k, a: sigOf(a), b: bMap.get(k) });
+  }
+  return { stable: mismatch.length === 0, total: runA.length, mismatch };
+}

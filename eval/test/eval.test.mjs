@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { precision, recall, f1, byGroup, regressions, significant } from '../src/eval.mjs';
+import { precision, recall, f1, byGroup, regressions, significant, withinTolerance, replayConsistency } from '../src/eval.mjs';
 
 test('精确率', () => {
   assert.equal(precision(1, 1), 0.5);
@@ -50,4 +50,36 @@ test('大样本差异显著', () => {
 });
 test('小样本差异不显著', () => {
   assert.equal(significant({ score: 0.6, n: 2 }, { score: 0.5, n: 2 }), false);
+});
+
+test('误差不超过两成', () => {
+  assert.equal(withinTolerance(0.81, 1.0).ok, true);
+  assert.equal(withinTolerance(0.79, 1.0).ok, false);
+});
+test('误差按相对值算并返回实际误差', () => {
+  const r = withinTolerance(0.9, 0.8);
+  assert.ok(Math.abs(r.error - 0.125) < 1e-9);
+  assert.equal(r.ok, true);
+});
+test('目标为零时按绝对值兜底', () => {
+  assert.equal(withinTolerance(0.01, 0).ok, true);
+  assert.equal(withinTolerance(0.3, 0).ok, false);
+});
+
+test('重放引用一致', () => {
+  const a = [{ id: 'q1', citation: 'p1@p1' }, { id: 'q2', citation: 'p2@p2' }];
+  const b = [{ id: 'q2', citation: 'p2@p2' }, { id: 'q1', citation: 'p1@p1' }];
+  assert.equal(replayConsistency(a, b).stable, true);
+});
+test('重放引用不同被报出不稳', () => {
+  const a = [{ id: 'q1', citation: 'p1@p1' }];
+  const b = [{ id: 'q1', citation: 'p2@p2' }];
+  const r = replayConsistency(a, b);
+  assert.equal(r.stable, false);
+  assert.equal(r.mismatch.length, 1);
+});
+test('第二次缺失也算不稳', () => {
+  const r = replayConsistency([{ id: 'q1', citation: 'x' }], []);
+  assert.equal(r.stable, false);
+  assert.equal(r.mismatch[0].b, null);
 });
