@@ -47,3 +47,14 @@ export function savedCost(hits, perCall) {
   if (hits < 0 || perCall < 0) return -1;
   return hits * perCall;
 }
+
+// ---- 语义缓存加固（阈值反解 / 答案可缓存性分类 / 多轮上下文入键 / 两种粒度对照）----
+// 完整可复算实验：node cache/bench/cache-calibrate.mjs（证据写入 artifacts/cache-evaluation.json）
+export * from './vectorize.mjs';
+export * from './slots.mjs';
+export * from './context.mjs';
+export * from './policy.mjs';
+export * from './calibrate.mjs';
+export * from './sentence-cache.mjs';
+export * from './entity-intent-cache.mjs';
+export * from './evaluation.mjs';
