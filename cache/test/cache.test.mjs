@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cosine, createSemanticCache, savedCost } from '../src/cache.mjs';
+import { cosine, createSemanticCache, savedCost, cacheKey } from '../src/cache.mjs';
 
 test('同向余弦 1', () => {
   assert.ok(Math.abs(cosine([1, 0], [2, 0]) - 1) < 1e-9);
@@ -61,4 +61,55 @@ test('节省成本计算', () => {
 });
 test('非法参数返回 -1', () => {
   assert.equal(savedCost(-1, 1), -1);
+});
+
+// 缓存键组成：输入 + 模型标识
+test('缓存键带模型标识', () => {
+  assert.equal(cacheKey('q1', 'small'), 'small::q1');
+  assert.equal(cacheKey('q1', 'big'), 'big::q1');
+  assert.notEqual(cacheKey('q1', 'small'), cacheKey('q1', 'big'));
+});
+test('缓存键支持命名空间且缺模型退到 default', () => {
+  assert.equal(cacheKey('q1', undefined, 'tenant1'), 'tenant1::default::q1');
+  assert.equal(cacheKey('q1'), 'default::q1');
+});
+
+// 模型隔离：同一输入不同模型不串号
+test('同输入在小模型空间命中，大模型空间不命中', () => {
+  const c = createSemanticCache({ threshold: 0.9 });
+  c.store([1, 0], 'small-answer', 'q1', 'small');
+  const smallHit = c.lookup([1, 0], 'small');
+  const bigMiss = c.lookup([1, 0], 'big');
+  assert.equal(smallHit.hit, true);
+  assert.equal(smallHit.value, 'small-answer');
+  assert.equal(smallHit.model, 'small');
+  assert.equal(bigMiss.hit, false);
+});
+test('同向量分别存两个模型，各取各的答案', () => {
+  const c = createSemanticCache({ threshold: 0.9 });
+  c.store([1, 0], 'small-answer', 'q1', 'small');
+  c.store([1, 0], 'big-answer', 'q1', 'big');
+  assert.equal(c.lookup([1, 0], 'small').value, 'small-answer');
+  assert.equal(c.lookup([1, 0], 'big').value, 'big-answer');
+  assert.equal(c.stats.size, 2);
+});
+test('不带模型的旧调用落在 default 空间，与具名空间隔离', () => {
+  const c = createSemanticCache();
+  c.store([1, 0], 'legacy');
+  assert.equal(c.lookup([1, 0]).hit, true);
+  assert.equal(c.lookup([1, 0], 'small').hit, false);
+});
+test('按 key+模型 只失效指定空间', () => {
+  const c = createSemanticCache();
+  c.store([1, 0], 'a', 'doc1', 'small');
+  c.store([0, 1], 'b', 'doc1', 'big');
+  assert.equal(c.invalidate('doc1', 'small'), 1);
+  assert.equal(c.stats.size, 1);
+  assert.equal(c.lookup([0, 1], 'big').hit, true);
+});
+test('只给 key 不给模型则清所有同名条目', () => {
+  const c = createSemanticCache();
+  c.store([1, 0], 'a', 'doc1', 'small');
+  c.store([0, 1], 'b', 'doc1', 'big');
+  assert.equal(c.invalidate('doc1'), 2);
 });
