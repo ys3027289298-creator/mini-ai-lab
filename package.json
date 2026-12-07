@@ -2,5 +2,8 @@
   "name": "mini-ai-lab",
   "type": "module",
   "private": true,
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "acceptance": "node context/bench/acceptance.mjs"
+  }
 }

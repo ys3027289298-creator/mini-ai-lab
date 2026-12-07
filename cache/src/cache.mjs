@@ -47,3 +47,48 @@ export function savedCost(hits, perCall) {
   if (hits < 0 || perCall < 0) return -1;
   return hits * perCall;
 }
+
+// 会话级摘要缓存：键是会话编号，过期时间跟着会话走（TTL 由会话生命周期定）。
+// 与语义缓存不同：这里不做相似度匹配，同一会话的摘要直接复用，避免每轮重新压缩。
+// coversUpTo 记录摘要覆盖到的最大轮次：会话有新轮次后覆盖范围落后就重算并覆盖。
+export function createSessionCache({ ttlMs = 30 * 60 * 1000, now = () => Date.now() } = {}) {
+  const entries = new Map(); // sessionId -> { value, at, expiresAt, coversUpTo }
+  return {
+    get(sessionId) {
+      const e = entries.get(sessionId);
+      if (!e) return { hit: false };
+      if (now() >= e.expiresAt) {
+        entries.delete(sessionId);
+        return { hit: false, expired: true };
+      }
+      return { hit: true, value: e.value, entry: e };
+    },
+    set(sessionId, value, { ttlMs: ttl = ttlMs, coversUpTo = null } = {}) {
+      const at = now();
+      const entry = { value, at, expiresAt: at + ttl, coversUpTo };
+      entries.set(sessionId, entry);
+      return entry;
+    },
+    // 会话还活跃就续期，过期时间始终跟着会话走
+    touch(sessionId, { ttlMs: ttl = ttlMs } = {}) {
+      const e = entries.get(sessionId);
+      if (!e) return false;
+      e.at = now();
+      e.expiresAt = now() + ttl;
+      return true;
+    },
+    delete(sessionId) {
+      return entries.delete(sessionId);
+    },
+    // 清掉所有已过期会话，返回清理条数
+    sweep() {
+      const t = now();
+      let n = 0;
+      for (const [k, e] of entries) {
+        if (t >= e.expiresAt) { entries.delete(k); n++; }
+      }
+      return n;
+    },
+    get size() { return entries.size; },
+  };
+}

@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cosine, createSemanticCache, savedCost } from '../src/cache.mjs';
+import { cosine, createSemanticCache, savedCost, createSessionCache } from '../src/cache.mjs';
 
 test('同向余弦 1', () => {
   assert.ok(Math.abs(cosine([1, 0], [2, 0]) - 1) < 1e-9);
@@ -61,4 +61,57 @@ test('节省成本计算', () => {
 });
 test('非法参数返回 -1', () => {
   assert.equal(savedCost(-1, 1), -1);
+});
+
+// ---------- 会话级摘要缓存：键=会话编号，TTL 跟随会话 ----------
+test('会话缓存未命中返回 hit:false', () => {
+  const c = createSessionCache();
+  assert.equal(c.get('s1').hit, false);
+});
+test('同一会话写入后命中并返回原值', () => {
+  const c = createSessionCache({ now: () => 1000 });
+  c.set('s1', { text: '摘要' }, { coversUpTo: 5 });
+  const r = c.get('s1');
+  assert.equal(r.hit, true);
+  assert.equal(r.value.text, '摘要');
+  assert.equal(r.entry.coversUpTo, 5);
+});
+test('不同会话键隔离', () => {
+  const c = createSessionCache();
+  c.set('s1', 'A');
+  assert.equal(c.get('s2').hit, false);
+  assert.equal(c.get('s1').value, 'A');
+});
+test('TTL 到期后取不出并被删除', () => {
+  let t = 0;
+  const c = createSessionCache({ ttlMs: 60000, now: () => t });
+  c.set('s1', 'A');
+  t = 59999;
+  assert.equal(c.get('s1').hit, true);
+  t = 60000;
+  const r = c.get('s1');
+  assert.equal(r.hit, false);
+  assert.equal(r.expired, true);
+  assert.equal(c.size, 0);
+});
+test('touch 续期让会话缓存跟随活跃会话', () => {
+  let t = 0;
+  const c = createSessionCache({ ttlMs: 1000, now: () => t });
+  c.set('s1', 'A');
+  t = 900;
+  assert.equal(c.touch('s1'), true);
+  t = 1500; // 相对写入已过期，但相对 touch 只过了 600
+  assert.equal(c.get('s1').hit, true);
+});
+test('delete 与 sweep 清理', () => {
+  let t = 0;
+  const c = createSessionCache({ ttlMs: 100, now: () => t });
+  c.set('s1', 'A'); c.set('s2', 'B');
+  assert.equal(c.delete('s1'), true);
+  t = 200;
+  assert.equal(c.sweep(), 1);
+  assert.equal(c.size, 0);
+});
+test('touch 不存在的会话返回 false', () => {
+  assert.equal(createSessionCache().touch('nope'), false);
 });
