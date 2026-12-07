@@ -1,0 +1,75 @@
+{
+  "task": "simplify 反馈回归语料：三个问题（连接词切分、术语频率政策、生成时分级）",
+  "docs": ["api-doc.md", "runbook.md"],
+  "termTable": {
+    "幂等": "同样的请求发多次，结果都一样",
+    "退避": "出错后等一会儿再试",
+    "熔断": "故障时自动断开调用",
+    "背压": "下游限速",
+    "快照": "备份副本",
+    "灰度": "小流量试探"
+  },
+  "protectAt": 2,
+  "maxLen": 32,
+  "glossProtected": true,
+  "rareWords": [
+    "幂等", "熔断", "背压", "退避", "指数退避", "雪崩", "指纹", "半开",
+    "灰度", "回滚", "快照", "指针", "状态码", "响应头", "错误率", "队列",
+    "并发", "超时", "重试", "限流", "死锁", "竞态", "序列化", "脏数据",
+    "抖动", "吞吐", "线程池", "令牌"
+  ],
+  "expectedClassification": {
+    "api-doc.md": {
+      "幂等": "protect",
+      "退避": "protect",
+      "熔断": "protect",
+      "背压": "replace",
+      "快照": "absent"
+    },
+    "runbook.md": {
+      "幂等": "absent",
+      "退避": "absent",
+      "熔断": "absent",
+      "背压": "absent",
+      "快照": "replace",
+      "灰度": "protect"
+    }
+  },
+  "storyCases": [
+    {
+      "id": "causal-pair",
+      "text": "因为上游服务超时，所以客户端会自动重试三次，最多重试五次。",
+      "maxLen": 12,
+      "legacyShould": { "pairedBreaksMin": 1 },
+      "fixedShould": { "pairedBreaks": 0, "allConnectivesRetained": true, "outputContains": ["因为", "所以"] }
+    },
+    {
+      "id": "safe-carried-linker",
+      "text": "请求超时，所以服务端会重试三次。",
+      "maxLen": 10,
+      "fixedShould": { "outputCountMin": 2, "outputContains": ["所以"] }
+    },
+    {
+      "id": "turn-pair",
+      "text": "虽然重试可以恢复大部分超时失败，但是无限重试会放大故障，还会拖垮下游。",
+      "maxLen": 14,
+      "fixedShould": { "pairedBreaks": 0, "outputContains": ["虽然", "但是"] }
+    },
+    {
+      "id": "gloss-comma-protected",
+      "text": "创建订单接口必须保证幂等（同样的请求发多次，结果都一样）。",
+      "maxLen": 20,
+      "fixedShould": { "noCutInsideParenthesis": true, "outputContains": ["幂等（同样的请求发多次，结果都一样）"] }
+    }
+  ],
+  "metricFormulas": {
+    "avgSentenceLen": "总字数 / 句数",
+    "rareWordRatio": "生僻词数 / 总词数"
+  },
+  "gates": {
+    "balancedAllDocsPass": true,
+    "balancedDeterminismRuns": 2,
+    "minAvgLenReductionRatio": 0.15,
+    "legacyMustFailLogicGates": true
+  }
+}

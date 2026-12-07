@@ -2,5 +2,9 @@
   "name": "mini-ai-lab",
   "type": "module",
   "private": true,
-  "scripts": { "test": "node --test" }
+  "scripts": {
+    "test": "node --test",
+    "verify": "bash verify.sh",
+    "test:simplify": "node --test simplify/test/"
+  }
 }
