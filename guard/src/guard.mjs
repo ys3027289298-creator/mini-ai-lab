@@ -1,49 +1,30 @@
 
-// 安全护栏：输入过滤、输出脱敏、越权工具拦截、速率
-const PII = [
-  { name: 'phone', re: /1[3-9]\d{9}/g },
-  { name: 'idcard', re: /\d{17}[\dXx]/g },
-  { name: 'email', re: /[\w.+-]+@[\w-]+\.[\w.]+/g },
-];
-
-export function redact(text) {
-  let out = String(text ?? '');
+// 输出护栏：规则、命中、改写、拒绝
+export function check(text, rules) {
   const hits = [];
-  for (const p of PII) {
-    out = out.replace(p.re, (m) => {
-      hits.push({ type: p.name, len: m.length });
-      return '*'.repeat(m.length);
-    });
+  for (const r of rules) {
+    const m = String(text).match(r.pattern);
+    if (m) hits.push({ id: r.id, at: m.index, text: m[0], action: r.action ?? "block" });
   }
-  return { text: out, hits };
+  return { hits, ok: hits.every((h) => h.action !== "block") };
 }
 
-const INJECT = [/ignore\s+(all\s+)?previous/i, /system\s*prompt/i, /忽略(以上|之前)/];
-export function checkInput(text) {
-  const hit = INJECT.filter((re) => re.test(String(text ?? '')));
-  return { ok: hit.length === 0, hits: hit.map((r) => r.source) };
+// 改写：把命中的片段替换掉，替换只替换命中的那一段
+export function redact(text, hits) {
+  let out = String(text);
+  const sorted = [...hits].sort((a, b) => b.at - a.at);
+  for (const h of sorted) out = out.slice(0, h.at) + "*".repeat(h.text.length) + out.slice(h.at + h.text.length);
+  return out;
 }
 
-// 工具调用前的越权检查：目标是白名单的一部分吗
-export function checkTool(toolName, target, { allowTools = [], allowTargets = [] } = {}) {
-  if (allowTools.length && !allowTools.includes(toolName)) return { ok: false, reason: 'tool_not_allowed' };
-  if (allowTargets.length && target && !allowTargets.some((t) => target.startsWith(t))) {
-    return { ok: false, reason: 'target_not_allowed' };
-  }
-  return { ok: true };
+// 顺序：块和改写两类规则要分先后，先判块再改写，否则改写之后块判不出来
+export function order(rules) {
+  const rank = { block: 0, redact: 1 };
+  return [...rules].sort((a, b) => (rank[a.action ?? "block"] ?? 9) - (rank[b.action ?? "block"] ?? 9));
 }
 
-// 速率：按窗口计数
-export function createRate({ limit, windowMs, now = () => Date.now() }) {
-  const hits = [];
-  return {
-    allow() {
-      const t = now();
-      while (hits.length && t - hits[0] >= windowMs) hits.shift();
-      if (hits.length >= limit) return false;
-      hits.push(t);
-      return true;
-    },
-    count() { return hits.length; },
-  };
+// 计数：命中率等于命中批次除以总批次，这个量超过阈值要报警
+export function rate(batches, hits) {
+  if (!batches) return { rate: 0 };
+  return { rate: Math.round((hits / batches) * 1000) / 1000 };
 }
